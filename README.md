@@ -46,7 +46,9 @@ revision pinned in [flake.lock](flake.lock). Both images get the same list,
 - **macOS only:** CocoaPods, fastlane, SwiftFormat, xcbeautify, xcodes, GNU tar as `gtar`, GCC
   and GNU Fortran under versioned names such as `gcc-15`; and from the base image, Homebrew,
   Apple's command-line developer tools and Rosetta
-- **Linux only:** Docker with Buildx and Compose, and Ubuntu's own compilers (`build-essential`)
+- **Linux only:** Docker with Buildx and Compose, Ubuntu's own compilers (`build-essential`),
+  and Ubuntu's `pkg-config` with the development headers builds commonly look for: OpenSSL,
+  zlib, SQLite, curl, libffi, libyaml, libxml2, libxslt, readline and GMP
 
 ### Differences from GitHub's hosted images
 

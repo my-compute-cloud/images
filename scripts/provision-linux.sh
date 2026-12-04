@@ -29,12 +29,16 @@ cp -R "$shares/flake/." "$work/flake/"
 
 export DEBIAN_FRONTEND=noninteractive
 sudo apt-get update -qq
-# Docker for container jobs and services; the compilers and tools Ubuntu's own image has; and
-# the libraries the Actions runner needs (its installdependencies.sh).
+# Docker for container jobs and services; the compilers and tools Ubuntu's own image has; the
+# libraries the Actions runner needs (its installdependencies.sh); and Ubuntu's pkg-config with
+# the development headers GitHub's ubuntu-latest has, which builds find through pkg-config
+# (Rust's openssl-sys, Python and Ruby extensions). Nix's pkgconf cannot see Ubuntu's headers.
 sudo apt-get install -y -qq --no-install-recommends \
 	docker.io docker-buildx docker-compose-v2 openssh-server \
 	build-essential ca-certificates curl git unzip zip xz-utils zstd rsync sudo tzdata locales \
-	libicu74 libkrb5-3 zlib1g libssl3t64 liblttng-ust1t64 >/dev/null
+	libicu74 libkrb5-3 zlib1g libssl3t64 liblttng-ust1t64 \
+	pkg-config libssl-dev zlib1g-dev libsqlite3-dev libcurl4-openssl-dev libffi-dev \
+	libyaml-dev libxml2-dev libxslt1-dev libreadline-dev libgmp-dev >/dev/null
 sudo usermod -aG docker "$USER"
 sudo systemctl enable --now docker >/dev/null 2>&1
 
