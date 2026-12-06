@@ -26,6 +26,11 @@ for tool in cc gcc g++ ld ar make bash sh tar sed; do
 done
 [ "$(command -v python3)" = "$HOME/.python/bin/python3" ] || { echo "python3 is not the default environment"; fail=1; }
 [ "$(command -v pip3)" = "$HOME/.python/bin/pip3" ] || { echo "pip3 does not belong to python3"; fail=1; }
+# Builds find Ubuntu's development headers through Ubuntu's pkg-config, as on ubuntu-latest.
+[ "$(command -v pkg-config)" = /usr/bin/pkg-config ] || { echo "pkg-config is not Ubuntu's"; fail=1; }
+for lib in openssl zlib sqlite3 libcurl libffi yaml-0.1 libxml-2.0; do
+	pkg-config --exists "$lib" || { echo "pkg-config does not find $lib"; fail=1; }
+done
 
 git --version
 node --version
