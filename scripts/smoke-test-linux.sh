@@ -50,6 +50,14 @@ git ls-remote https://github.com/actions/checkout HEAD >/dev/null || { echo "git
 docker version --format '{{.Server.Version}}' || { echo "the job's user cannot use docker"; fail=1; }
 (docker run --rm --quiet hello-world >/dev/null 2>&1 && docker rmi --force hello-world >/dev/null) || { echo "docker cannot run a container"; fail=1; }
 
+# A process killed for memory ends alone; the runner and the guest agent stay (provision-linux.sh).
+[ "$(systemctl show --property=DefaultOOMPolicy --value)" = continue ] || { echo "systemd stops a whole service when one process runs out of memory"; fail=1; }
+if systemctl cat tart-guest-agent.service >/dev/null 2>&1; then
+	for want in OOMPolicy=continue Restart=always; do
+		systemctl show --property="${want%%=*}" tart-guest-agent.service | grep -qx "$want" || { echo "the guest agent's service does not have $want"; fail=1; }
+	done
+fi
+
 [ -z "${npm_config_cache:-}" ] || { echo "npm's cache is redirected although there is no host cache"; fail=1; }
 (MCC_CACHE_DIR=$(mktemp -d) && . /etc/mcc/job-env && [ "$npm_config_cache" = "$MCC_CACHE_DIR/npm" ]) || { echo "/etc/mcc/job-env does not point npm at the host cache"; fail=1; }
 
