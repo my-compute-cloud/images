@@ -106,6 +106,18 @@ WantedBy=sysinit.target
 GUEST_ACCESS
 sudo systemctl enable mcc-guest-access.service >/dev/null 2>&1
 
+# A job that runs out of memory must fail, not take its VM with it. Jobs run inside the service
+# of the Tart guest agent, and systemd by default stops a whole service when the kernel kills one
+# of its processes for memory: the runner went with the compiler that was killed, and the host
+# could no longer reach the VM. Only the process that was killed ends now, and the guest agent
+# comes back should it end itself.
+sudo mkdir -p /etc/systemd/system.conf.d
+printf '[Manager]\nDefaultOOMPolicy=continue\n' | sudo tee /etc/systemd/system.conf.d/mcc-oom.conf >/dev/null
+if systemctl cat tart-guest-agent.service >/dev/null 2>&1; then
+	sudo mkdir -p /etc/systemd/system/tart-guest-agent.service.d
+	printf '[Service]\nRestart=always\nRestartSec=1\n' | sudo tee /etc/systemd/system/tart-guest-agent.service.d/mcc.conf >/dev/null
+fi
+
 # Nix's Python is read-only, so `pip install` into it fails. A virtual environment on top of
 # it is writable and is what jobs find first on PATH.
 /nix/var/nix/profiles/mcc/bin/python3 -m venv --clear "$HOME/.python"
