@@ -58,6 +58,34 @@ if systemctl cat tart-guest-agent.service >/dev/null 2>&1; then
 	done
 fi
 
+# Nothing updates the system behind a job's back (provision-linux.sh).
+for unit in apt-daily.timer apt-daily-upgrade.timer apt-daily.service apt-daily-upgrade.service unattended-upgrades.service; do
+	[ "$(systemctl is-enabled "$unit" 2>/dev/null)" = masked ] || { echo "$unit is not masked"; fail=1; }
+	[ "$(systemctl is-active "$unit" 2>/dev/null)" = inactive ] || { echo "$unit is active"; fail=1; }
+done
+
+# Installing a package works and restarts no service. The process started here runs a file that is
+# then deleted, which is what makes needrestart want to restart the service it belongs to: under
+# Tart the guest agent's, which would end this check. apt runs in a unit of its own, since
+# needrestart never restarts the service it was itself called from.
+stale=$(mktemp -d)
+cp /usr/bin/sleep "$stale/sleep"
+"$stale/sleep" 300 &
+stale_pid=$!
+rm -rf "$stale"
+agent_before=$(systemctl show --property=MainPID,ActiveEnterTimestampMonotonic tart-guest-agent.service)
+echo "Installing a package; if the check ends here, that restarted the guest agent."
+(sudo apt-get update -qq && sudo systemd-run --quiet --wait --pipe --setenv=DEBIAN_FRONTEND=noninteractive apt-get install -y hello && hello) >"/tmp/mcc-apt.log" 2>&1 || { echo "apt-get install does not work"; cat /tmp/mcc-apt.log; fail=1; }
+[ "$(systemctl show --property=MainPID,ActiveEnterTimestampMonotonic tart-guest-agent.service)" = "$agent_before" ] || { echo "apt-get install restarted the guest agent"; fail=1; }
+if systemctl cat tart-guest-agent.service >/dev/null 2>&1; then
+	# Without this line needrestart did not look, and the check above shows nothing.
+	grep -q 'tart-guest-agent' /tmp/mcc-apt.log || { echo "needrestart did not notice the outdated process"; cat /tmp/mcc-apt.log; fail=1; }
+fi
+kill "$stale_pid" 2>/dev/null || true
+sudo apt-get purge -y -qq hello >/dev/null 2>&1 || true
+sudo apt-get clean
+sudo rm -rf /var/lib/apt/lists/* /tmp/mcc-apt.log
+
 [ -z "${npm_config_cache:-}" ] || { echo "npm's cache is redirected although there is no host cache"; fail=1; }
 (MCC_CACHE_DIR=$(mktemp -d) && . /etc/mcc/job-env && [ "$npm_config_cache" = "$MCC_CACHE_DIR/npm" ]) || { echo "/etc/mcc/job-env does not point npm at the host cache"; fail=1; }
 

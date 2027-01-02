@@ -27,6 +27,23 @@ rm -rf "$work"
 mkdir -p "$work/flake"
 cp -R "$shares/flake/." "$work/flake/"
 
+# Ubuntu updates itself in the background, starting minutes after boot. In a VM that lives for one
+# job, that takes CPU from the job and holds apt's lock, and the restarts after an update can end
+# the job (see below). New images bring the updates instead. Masked rather than disabled, so that
+# no package turns them on again; and first, so that they do not get in this build's way either.
+sudo systemctl mask --now apt-daily.timer apt-daily-upgrade.timer \
+	apt-daily.service apt-daily-upgrade.service unattended-upgrades.service >/dev/null 2>&1
+
+# After apt installs something, needrestart restarts the services with a process that still uses a
+# replaced file. Jobs run inside the Tart guest agent's service, so a job's own processes count as
+# the agent's, and restarting it ends the job. needrestart only lists the services now. A job can
+# still ask for restarts (NEEDRESTART_MODE=a), but never gets one of the guest agent.
+sudo mkdir -p /etc/needrestart/conf.d
+sudo tee /etc/needrestart/conf.d/mcc.conf >/dev/null <<'NEEDRESTART'
+$nrconf{restart} = 'l';
+$nrconf{override_rc}->{qr(^tart-guest-agent\.service$)} = 0;
+NEEDRESTART
+
 export DEBIAN_FRONTEND=noninteractive
 sudo apt-get update -qq
 # Docker for container jobs and services; the compilers and tools Ubuntu's own image has; the

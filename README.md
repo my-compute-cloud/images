@@ -50,6 +50,9 @@ revision pinned in [flake.lock](flake.lock). Both images get the same list,
   and Ubuntu's `pkg-config` with the development headers builds commonly look for: OpenSSL,
   zlib, SQLite, curl, libffi, libyaml, libxml2, libxslt, readline and GMP
 
+The Linux image never updates itself while a job runs: Ubuntu's automatic apt updates are masked,
+and installing a package does not restart services. Updates come with a new image.
+
 ### Differences from GitHub's hosted images
 
 The Linux image is arm64, because the Macs that run it are; GitHub's `ubuntu-latest` is x86.
